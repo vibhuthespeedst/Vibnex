@@ -1,124 +1,166 @@
-/* eslint-disable react-hooks/rules-of-hooks */
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+const CODE_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
+const CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
+
+function randomCode() {
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
+}
 
 export default function Page() {
+    const [host, setHost] = useState("");
     const [long, setLong] = useState("");
     const [code, setCode] = useState("");
-    const [shortUrl, setShortUrl] = useState(""); // store generated short link
-    const [loading, setLoading] = useState({
-        state: false,
-        message: "Create Short Link 🚀",
-    });
+    const [status, setStatus] = useState({ kind: "idle", text: "" });
+    const [shortUrl, setShortUrl] = useState("");
+    const [copied, setCopied] = useState(false);
 
-    const create = async () => {
-        setLoading({ state: true, message: "Crafting your link ✨" });
+    // window is only available after hydration, so the host is filled in here
+    useEffect(() => setHost(window.location.host), []);
 
-        const response = await fetch("api/create", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ long, code }),
-        });
+    function reset() {
+        if (status.kind !== "busy") setStatus({ kind: "idle", text: "" });
+        setShortUrl("");
+        setCopied(false);
+    }
 
-        if (response.status === 409) {
-            setLoading({ state: true, message: "Short code exists ⚠️" });
-        } else if (response.status === 400) {
-            setLoading({ state: true, message: "Invalid inputs ⚠️" });
-        } else if (response.ok) {
-            const base = typeof window !== "undefined" ? window.location.origin : "";
-            const url = `${base}/${code}`;
-            setShortUrl(url);
-            setLoading({ state: true, message: "Link created ✅" });
+    function edit(setter) {
+        return (e) => {
+            setter(e.target.value);
+            reset();
+        };
+    }
+
+    function pickRandom() {
+        setCode(randomCode());
+        reset();
+    }
+
+    async function create(e) {
+        e.preventDefault();
+        if (!long.trim().includes(".")) {
+            setStatus({ kind: "invalid", text: "Enter a full link, like example.com/page." });
+            return;
+        }
+        if (!CODE_PATTERN.test(code)) {
+            setStatus({ kind: "invalid", text: "Short codes can use letters, numbers, - and _ (up to 40)." });
+            return;
         }
 
-        setTimeout(
-            () => setLoading({ state: false, message: "Create Short Link 🚀" }),
-            3000
-        );
-    };
+        setStatus({ kind: "busy", text: "Creating your link…" });
+        try {
+            const response = await fetch("/api/create", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ long: long.trim(), code }),
+            });
+            if (response.ok) {
+                setShortUrl(`${window.location.origin}/${code}`);
+                setStatus({ kind: "created", text: "Short link created." });
+            } else if (response.status === 409) {
+                setStatus({ kind: "taken", text: `/${code} is already taken. Try another code.` });
+            } else if (response.status === 400) {
+                setStatus({ kind: "invalid", text: "Enter a full link, like example.com/page, and a short code." });
+            } else {
+                setStatus({ kind: "error", text: "The link couldn't be created. Try again in a moment." });
+            }
+        } catch {
+            setStatus({ kind: "error", text: "Couldn't reach the server. Check your connection and try again." });
+        }
+    }
+
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(shortUrl);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            setStatus({ kind: "created", text: "Copying isn't allowed here. Select the link and copy it." });
+        }
+    }
+
+    const shortLength = host.length + 1 + code.length;
+    const showSaving = long.trim() && code && host && long.trim().length > shortLength;
+    const busy = status.kind === "busy";
 
     return (
-        <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-gray-900 via-black to-gray-900 text-white px-4">
-            <div className="backdrop-blur-lg bg-white/5 p-8 rounded-2xl shadow-2xl border border-white/10 w-full max-w-lg transition-all duration-500 hover:scale-[1.02]">
-                {/* Branding */}
-                <h1 className="text-5xl font-extrabold tracking-tight text-center bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">
-                    Vibnex
+        <div className="wrap">
+            <header className="top">
+                <a className="wordmark" href="/">Vibnex</a>
+                <a href="https://github.com/vibhuthespeedst/Vibnex">Source on GitHub</a>
+            </header>
+
+            <main>
+                <h1 className="preview" data-state={status.kind} aria-label="Your short link">
+                    <span className="host">{host ? `${host}/` : " "}</span>
+                    <span className={code ? "code" : "code placeholder"}>{code || "your-code"}</span>
                 </h1>
-                <p className="mt-2 text-center text-gray-400 text-sm">
-                    Minimal. Fast URL Shortener.
+                <p className="saving" aria-live="polite">
+                    {showSaving ? (
+                        <>From <b>{long.trim().length}</b> characters to <b>{shortLength}</b>.</>
+                    ) : (
+                        "Paste a long link and choose the code people will see."
+                    )}
                 </p>
 
-                {/* Long URL Input */}
-                <div className="mt-8">
-                    <label className="block text-sm mb-2 text-gray-300">
-                        Long URL
-                    </label>
-                    <input
-                        type="text"
-                        placeholder="https://your-long-url.com"
-                        onChange={(e) => setLong(e.target.value)}
-                        className="w-full px-4 py-3 rounded-lg bg-black/40 border border-white/10 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 outline-none placeholder-gray-500 text-sm"
-                    />
-                </div>
-
-                {/* Short Code Input */}
-                <div className="mt-4">
-                    <label className="block text-sm mb-2 text-gray-300">
-                        Custom Short Code
-                    </label>
-                    <div className="flex items-center space-x-2">
-                        <span className="px-3 py-3 bg-black/40 border border-white/10 rounded-lg text-gray-400 whitespace-nowrap text-sm">
-                            {typeof window !== "undefined" ? window.location.origin + "/" : ""}
-                        </span>
+                <form className="form" onSubmit={create} noValidate>
+                    <div className="field">
+                        <label htmlFor="long">Long link</label>
                         <input
+                            id="long"
+                            className="input"
                             type="text"
-                            placeholder="cool-name"
-                            onChange={(e) => setCode(e.target.value)}
-                            className="flex-1 px-4 py-3 rounded-lg bg-black/40 border border-white/10 focus:border-purple-500 focus:ring-2 focus:ring-purple-500 outline-none placeholder-gray-500 text-sm"
+                            inputMode="url"
+                            autoComplete="url"
+                            spellCheck="false"
+                            placeholder="https://example.com/a/very/long/page"
+                            value={long}
+                            onChange={edit(setLong)}
                         />
-                        <button
-                            onClick={() =>
-                                navigator.clipboard.writeText(
-                                    `${typeof window !== "undefined" ? window.location.origin : ""}/${code}`
-                                )
-                            }
-                            className="px-4 py-3 text-sm rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 transition-all duration-300"
-                        >
-                            Copy
-                        </button>
                     </div>
-                </div>
 
-                {/* Create Button */}
-                <button
-                    onClick={create}
-                    disabled={loading.state}
-                    className={`mt-6 w-full py-3 text-sm font-semibold rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 transition-all duration-300 ${loading.state ? "opacity-50 cursor-not-allowed" : ""
-                        }`}
-                >
-                    {loading.message}
-                </button>
-
-                {/* Preview Section */}
-                {shortUrl && (
-                    <div className="mt-6 space-y-4">
-                        <div className="flex justify-between items-center">
-                            <span className="text-sm text-gray-300">{shortUrl}</span>
-                            <button
-                                onClick={() => window.open(shortUrl, "_blank")}
-                                className="px-3 py-2 text-xs rounded-lg bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
-                            >
-                                Open in New Tab
+                    <div className="field">
+                        <label htmlFor="code">Short code</label>
+                        <div className="code-row">
+                            <input
+                                id="code"
+                                className="input"
+                                type="text"
+                                autoComplete="off"
+                                spellCheck="false"
+                                maxLength={40}
+                                placeholder="team-offsite"
+                                aria-describedby="code-hint"
+                                value={code}
+                                onChange={edit(setCode)}
+                            />
+                            <button type="button" className="btn" onClick={pickRandom}>
+                                Random code
                             </button>
                         </div>
-                        {/* <iframe
-                            src={shortUrl}
-                            className="w-full h-64 rounded-lg border border-white/10"
-                        ></iframe> */}
+                        <p className="hint" id="code-hint">Letters, numbers, - and _</p>
                     </div>
-                )}
-            </div>
+
+                    <button type="submit" className="btn primary" disabled={busy}>
+                        {busy ? "Creating…" : "Create short link"}
+                    </button>
+
+                    <div aria-live="polite">
+                        {shortUrl ? (
+                            <div className="result">
+                                <a href={shortUrl} target="_blank" rel="noopener noreferrer">{shortUrl}</a>
+                                <button type="button" className="btn" onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
+                                <a className="btn" href={shortUrl} target="_blank" rel="noopener noreferrer">Open link</a>
+                            </div>
+                        ) : (
+                            <p className="status" data-kind={status.kind}>{status.text}</p>
+                        )}
+                    </div>
+                </form>
+            </main>
         </div>
     );
 }

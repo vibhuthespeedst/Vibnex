@@ -1,54 +1,67 @@
 # Vibnex
 
-Vibnex is a Next.js app integrated with Supabase to provide URL shortening and AI insights.
+A link shortener where you choose the short code. Paste a long link, pick a code like `team-offsite`, and share `your-domain/team-offsite`.
 
-## Live Demo
-Check out the live deployed app here: [https://vibnex-539c.vercel.app/](https://vibnex-539c.vercel.app/)
+Live: [vibnex-539c.vercel.app](https://vibnex-539c.vercel.app/)
 
 ## Features
 
-- URL shortening with unique short codes
-- Supabase backend for database and authentication
-- AI-powered insights using Supabase integration
-- Responsive and fast with Next.js
+- Custom short codes (letters, numbers, `-` and `_`), or a random 6-character code
+- Live preview of the short link while you type, with how many characters it saves
+- Copy and open buttons once the link is created
+- Clear messages when a code is taken or the input isn't valid
+- A "this short link doesn't exist" page for unknown codes
+- Light and dark mode
 
-## Tech Stack
+## How it works
 
-- Next.js 13
-- React 18
-- Supabase (PostgreSQL + Auth)
-- Tailwind CSS
-- AI insights with Supabase API
+Two route handlers do the work:
 
-## Getting Started
+| Request | Response |
+| --- | --- |
+| `POST /api/create` with `{"long": "...", "code": "..."}` | `200` created, `400` invalid input, `409` code already taken, `500` database error |
+| `GET /:code` | `302` redirect to the long link, or `404` with the not-found page |
 
-1. Clone the repository:
+The create route adds `https://` when the link has no scheme and checks that the code is free before inserting it.
+
+## Tech stack
+
+- Next.js 15 (App Router, route handlers) and React 19
+- Supabase (PostgreSQL) through `@supabase/supabase-js`
+- Tailwind CSS base styles with plain CSS
+- Deployed on Vercel
+
+## Run locally
+
+1. Clone and install:
+
    ```bash
    git clone https://github.com/vibhuthespeedst/Vibnex.git
    cd Vibnex
-   ````
-
-2. Install dependencies:
-
-   ```bash
    npm install
    ```
 
-3. Setup environment variables:
-   Create a `.env.local` file and add your Supabase credentials:
+2. Create a `links` table in Supabase:
+
+   ```sql
+   create table links (
+     id bigint generated always as identity primary key,
+     original_url text not null,
+     short_code text not null unique
+   );
+   ```
+
+   If row level security is on, allow the `anon` role to select and insert rows in `links`.
+
+3. Add your Supabase project URL and anon key to `.env.local`:
 
    ```
-   NEXT_PUBLIC_SUPABASE_URL=your-supabase-url
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+   SUPABASE_URL=your-supabase-url
+   SUPABASE_ANON_KEY=your-anon-key
    ```
 
-4. Run the development server:
+4. Start the dev server and open http://localhost:3000:
 
    ```bash
    npm run dev
    ```
-
-5. Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-
-If you want me to add a live deployment link or test user credentials, just share them!

@@ -1,9 +1,14 @@
-// 404 page
-export default function page(props) {
+export default function NotFound() {
     return (
-        <div className="flex justify-center h-[100svh] items-center flex-col text-center px-4">
-            <div className="text-6xl font-bold mt-[-3rem]">404</div>
-            <div>This link does not exist 😵</div>
+        <div className="wrap">
+            <header className="top">
+                <a className="wordmark" href="/">Vibnex</a>
+            </header>
+            <main className="missing">
+                <h1>This short link doesn't exist.</h1>
+                <p>Check the code for typos, or create a new short link.</p>
+                <a className="btn primary" href="/">Create a short link</a>
+            </main>
         </div>
     );
 }

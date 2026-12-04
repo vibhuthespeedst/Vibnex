@@ -16,7 +16,12 @@ export async function GET(req, context) {
     .single();
 
   if (error || !data) {
-    return new Response(null, { status: 404 });
+    // Serve the "doesn't exist" page with the 404 status instead of a blank page
+    const page = await fetch(new URL("/undefined", req.url)).catch(() => null);
+    return new Response(page?.body ?? null, {
+      status: 404,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
   }
 
   return new Response(null, {
