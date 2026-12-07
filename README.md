@@ -24,6 +24,20 @@ Two route handlers do the work:
 
 The create route adds `https://` when the link has no scheme and checks that the code is free before inserting it.
 
+## Project structure
+
+```
+app/
+  page.js               home page: form, live preview and result
+  api/create/route.js   POST /api/create: validates and saves a link
+  [code]/route.js       GET /:code: redirects, or shows the not-found page
+  undefined/page.js     the "this short link doesn't exist" page
+  lib/db.js             Supabase client
+  layout.js             font and page shell
+  globals.css           styles, light and dark
+  icon.svg              favicon
+```
+
 ## Tech stack
 
 - Next.js 15 (App Router, route handlers) and React 19
